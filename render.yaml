@@ -1,0 +1,23 @@
+databases:
+  - name: food-tinder-db
+    databaseName: food_tinder
+    user: food_tinder
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: food-tinder
+    runtime: docker
+    dockerfilePath: ./build/app/Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    dockerCommand: sh -ec 'migrate -path /migrations -database "$FOOD_TINDER_POSTGRES_URL" up; /app/worker/products_syncer & exec /app/food-tinder'
+    envVars:
+      - key: FOOD_TINDER_HTTP_SERVER_LISTEN_PORT
+        value: "8080"
+      - key: FOOD_TINDER_POSTGRES_URL
+        fromDatabase:
+          name: food-tinder-db
+          property: connectionString
