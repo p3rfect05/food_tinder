@@ -13,7 +13,7 @@ services:
     dockerContext: .
     plan: free
     region: frankfurt
-    dockerCommand: sh -ec 'migrate -path /migrations -database "$FOOD_TINDER_POSTGRES_URL" up; /app/worker/products_syncer & exec /app/food-tinder'
+    dockerCommand: /app/render-start.sh
     envVars:
       - key: FOOD_TINDER_HTTP_SERVER_LISTEN_PORT
         value: "8080"

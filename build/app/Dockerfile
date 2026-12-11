@@ -33,5 +33,6 @@ WORKDIR /app
 
 COPY --from=build /out/${APP_NAME} /app/
 COPY --from=build /out/worker /app/worker
+COPY --chmod=755 build/app/render-start.sh /app/render-start.sh
 
 CMD ["/app/food-tinder"]
