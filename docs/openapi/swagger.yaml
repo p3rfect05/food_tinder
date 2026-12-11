@@ -18,7 +18,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /api/v1/sessions/{session_id}/votes:
+  /api/v1/votes:
     get:
       operationId: listSessionVotes
       summary: Retrieve existing votes for products for a given session id
@@ -38,7 +38,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /api/v1/sessions/{session_id}/votes/{product_id}:
+  /api/v1/votes/{product_id}:
     put:
       operationId: upsertVote
       summary: Store or update a product vote for a given session id
@@ -92,8 +92,8 @@ paths:
 components:
   parameters:
     SessionID:
-      name: session_id
-      in: path
+      name: X-Session-ID
+      in: header
       required: true
       schema:
         type: string

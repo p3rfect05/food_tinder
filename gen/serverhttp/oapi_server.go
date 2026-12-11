@@ -91,6 +91,16 @@ type NotFound = ErrorResponse
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = ErrorResponse
 
+// ListSessionVotesParams defines parameters for ListSessionVotes.
+type ListSessionVotesParams struct {
+	XSessionID SessionID `json:"X-Session-ID"`
+}
+
+// UpsertVoteParams defines parameters for UpsertVote.
+type UpsertVoteParams struct {
+	XSessionID SessionID `json:"X-Session-ID"`
+}
+
 // ListProductScoresJSONRequestBody defines body for ListProductScores for application/json ContentType.
 type ListProductScoresJSONRequestBody = ProductScoresRequest
 
@@ -106,11 +116,11 @@ type ServerInterface interface {
 	// (POST /api/v1/sessions)
 	CreateSession(ctx echo.Context) error
 	// Retrieve existing votes for products for a given session id
-	// (GET /api/v1/sessions/{session_id}/votes)
-	ListSessionVotes(ctx echo.Context, sessionId SessionID) error
+	// (GET /api/v1/votes)
+	ListSessionVotes(ctx echo.Context, params ListSessionVotesParams) error
 	// Store or update a product vote for a given session id
-	// (PUT /api/v1/sessions/{session_id}/votes/{product_id})
-	UpsertVote(ctx echo.Context, sessionId SessionID, productId ProductID) error
+	// (PUT /api/v1/votes/{product_id})
+	UpsertVote(ctx echo.Context, productId ProductID, params UpsertVoteParams) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -139,30 +149,37 @@ func (w *ServerInterfaceWrapper) CreateSession(ctx echo.Context) error {
 // ListSessionVotes converts echo context to params.
 func (w *ServerInterfaceWrapper) ListSessionVotes(ctx echo.Context) error {
 	var err error
-	// ------------- Path parameter "session_id" -------------
-	var sessionId SessionID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "session_id", ctx.Param("session_id"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter session_id: %s", err))
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSessionVotesParams
+
+	headers := ctx.Request().Header
+	// ------------- Required header parameter "X-Session-ID" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Session-ID")]; found {
+		var XSessionID SessionID
+		n := len(valueList)
+		if n != 1 {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for X-Session-ID, got %d", n))
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Session-ID", valueList[0], &XSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true})
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter X-Session-ID: %s", err))
+		}
+
+		params.XSessionID = XSessionID
+	} else {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Header parameter X-Session-ID is required, but not found"))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.ListSessionVotes(ctx, sessionId)
+	err = w.Handler.ListSessionVotes(ctx, params)
 	return err
 }
 
 // UpsertVote converts echo context to params.
 func (w *ServerInterfaceWrapper) UpsertVote(ctx echo.Context) error {
 	var err error
-	// ------------- Path parameter "session_id" -------------
-	var sessionId SessionID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "session_id", ctx.Param("session_id"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter session_id: %s", err))
-	}
-
 	// ------------- Path parameter "product_id" -------------
 	var productId ProductID
 
@@ -171,8 +188,30 @@ func (w *ServerInterfaceWrapper) UpsertVote(ctx echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter product_id: %s", err))
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpsertVoteParams
+
+	headers := ctx.Request().Header
+	// ------------- Required header parameter "X-Session-ID" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Session-ID")]; found {
+		var XSessionID SessionID
+		n := len(valueList)
+		if n != 1 {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for X-Session-ID, got %d", n))
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Session-ID", valueList[0], &XSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true})
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter X-Session-ID: %s", err))
+		}
+
+		params.XSessionID = XSessionID
+	} else {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Header parameter X-Session-ID is required, but not found"))
+	}
+
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.UpsertVote(ctx, sessionId, productId)
+	err = w.Handler.UpsertVote(ctx, productId, params)
 	return err
 }
 
@@ -206,8 +245,8 @@ func RegisterHandlersWithBaseURL(router EchoRouter, si ServerInterface, baseURL 
 
 	router.POST(baseURL+"/api/v1/products/scores", wrapper.ListProductScores)
 	router.POST(baseURL+"/api/v1/sessions", wrapper.CreateSession)
-	router.GET(baseURL+"/api/v1/sessions/:session_id/votes", wrapper.ListSessionVotes)
-	router.PUT(baseURL+"/api/v1/sessions/:session_id/votes/:product_id", wrapper.UpsertVote)
+	router.GET(baseURL+"/api/v1/votes", wrapper.ListSessionVotes)
+	router.PUT(baseURL+"/api/v1/votes/:product_id", wrapper.UpsertVote)
 
 }
 
@@ -280,7 +319,7 @@ func (response CreateSession500JSONResponse) VisitCreateSessionResponse(w http.R
 }
 
 type ListSessionVotesRequestObject struct {
-	SessionId SessionID `json:"session_id"`
+	Params ListSessionVotesParams
 }
 
 type ListSessionVotesResponseObject interface {
@@ -324,8 +363,8 @@ func (response ListSessionVotes500JSONResponse) VisitListSessionVotesResponse(w 
 }
 
 type UpsertVoteRequestObject struct {
-	SessionId SessionID `json:"session_id"`
 	ProductId ProductID `json:"product_id"`
+	Params    UpsertVoteParams
 	Body      *UpsertVoteJSONRequestBody
 }
 
@@ -387,10 +426,10 @@ type StrictServerInterface interface {
 	// (POST /api/v1/sessions)
 	CreateSession(ctx context.Context, request CreateSessionRequestObject) (CreateSessionResponseObject, error)
 	// Retrieve existing votes for products for a given session id
-	// (GET /api/v1/sessions/{session_id}/votes)
+	// (GET /api/v1/votes)
 	ListSessionVotes(ctx context.Context, request ListSessionVotesRequestObject) (ListSessionVotesResponseObject, error)
 	// Store or update a product vote for a given session id
-	// (PUT /api/v1/sessions/{session_id}/votes/{product_id})
+	// (PUT /api/v1/votes/{product_id})
 	UpsertVote(ctx context.Context, request UpsertVoteRequestObject) (UpsertVoteResponseObject, error)
 }
 
@@ -459,10 +498,10 @@ func (sh *strictHandler) CreateSession(ctx echo.Context) error {
 }
 
 // ListSessionVotes operation middleware
-func (sh *strictHandler) ListSessionVotes(ctx echo.Context, sessionId SessionID) error {
+func (sh *strictHandler) ListSessionVotes(ctx echo.Context, params ListSessionVotesParams) error {
 	var request ListSessionVotesRequestObject
 
-	request.SessionId = sessionId
+	request.Params = params
 
 	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ListSessionVotes(ctx.Request().Context(), request.(ListSessionVotesRequestObject))
@@ -484,11 +523,11 @@ func (sh *strictHandler) ListSessionVotes(ctx echo.Context, sessionId SessionID)
 }
 
 // UpsertVote operation middleware
-func (sh *strictHandler) UpsertVote(ctx echo.Context, sessionId SessionID, productId ProductID) error {
+func (sh *strictHandler) UpsertVote(ctx echo.Context, productId ProductID, params UpsertVoteParams) error {
 	var request UpsertVoteRequestObject
 
-	request.SessionId = sessionId
 	request.ProductId = productId
+	request.Params = params
 
 	var body UpsertVoteJSONRequestBody
 	if err := ctx.Bind(&body); err != nil {

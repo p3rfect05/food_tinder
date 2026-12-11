@@ -33,7 +33,7 @@ func (h *Handler) ListSessionVotes(
 	ctx context.Context,
 	request serverhttp.ListSessionVotesRequestObject,
 ) (serverhttp.ListSessionVotesResponseObject, error) {
-	votes, err := h.voteService.ListSessionVotes(ctx, request.SessionId)
+	votes, err := h.voteService.ListSessionVotes(ctx, request.Params.XSessionID)
 
 	switch {
 	case errors.Is(err, nil):
@@ -69,7 +69,7 @@ func (h *Handler) ListSessionVotes(
 	}
 
 	return serverhttp.ListSessionVotes200JSONResponse{
-		SessionId: request.SessionId,
+		SessionId: request.Params.XSessionID,
 		Votes:     items,
 	}, nil
 }

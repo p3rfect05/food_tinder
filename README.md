@@ -102,7 +102,8 @@ Response (`201 Created`):
 ### 2. Store or update a product vote
 
 ```shell
-curl -X PUT http://localhost:8080/api/v1/sessions/<session_id>/votes/<product_id> \
+curl -X PUT http://localhost:8080/api/v1/votes/<product_id> \
+  -H "X-Session-ID: <session_id>" \
   -H "Content-Type: application/json" \
   -d '{"is_like": true}'
 ```
@@ -119,7 +120,8 @@ Response (`200 OK`):
 ### 3. Get existing votes for a session
 
 ```shell
-curl http://localhost:8080/api/v1/sessions/<session_id>/votes
+curl http://localhost:8080/api/v1/votes \
+  -H "X-Session-ID: <session_id>"
 ```
 
 Response (`200 OK`):

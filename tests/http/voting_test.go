@@ -98,7 +98,7 @@ func createSession(t *testing.T, env *infra.TestEnv) serverhttp.SessionResponse 
 	t.Helper()
 
 	var resp serverhttp.SessionResponse
-	doJSON(t, env, http.MethodPost, "/api/v1/sessions", nil, http.StatusCreated, &resp)
+	doJSON(t, env, http.MethodPost, "/api/v1/sessions", nil, nil, http.StatusCreated, &resp)
 	require.NotEqual(t, uuid.Nil, resp.SessionId)
 
 	return resp
@@ -107,9 +107,10 @@ func createSession(t *testing.T, env *infra.TestEnv) serverhttp.SessionResponse 
 func upsertVote(t *testing.T, env *infra.TestEnv, sessionID, productID uuid.UUID, isLike bool) {
 	t.Helper()
 
-	path := fmt.Sprintf("/api/v1/sessions/%s/votes/%s", sessionID, productID)
+	path := fmt.Sprintf("/api/v1/votes/%s", productID)
+	headers := map[string]string{"X-Session-ID": sessionID.String()}
 	var resp serverhttp.VoteResponse
-	doJSON(t, env, http.MethodPut, path, serverhttp.UpsertVoteRequest{IsLike: isLike}, http.StatusOK, &resp)
+	doJSON(t, env, http.MethodPut, path, headers, serverhttp.UpsertVoteRequest{IsLike: isLike}, http.StatusOK, &resp)
 
 	assert.Equal(t, sessionID, resp.SessionId)
 	assert.Equal(t, productID, resp.ProductId)
@@ -119,9 +120,9 @@ func upsertVote(t *testing.T, env *infra.TestEnv, sessionID, productID uuid.UUID
 func listSessionVotes(t *testing.T, env *infra.TestEnv, sessionID uuid.UUID) serverhttp.SessionVotesResponse {
 	t.Helper()
 
-	path := fmt.Sprintf("/api/v1/sessions/%s/votes", sessionID)
+	headers := map[string]string{"X-Session-ID": sessionID.String()}
 	var resp serverhttp.SessionVotesResponse
-	doJSON(t, env, http.MethodGet, path, nil, http.StatusOK, &resp)
+	doJSON(t, env, http.MethodGet, "/api/v1/votes", headers, nil, http.StatusOK, &resp)
 
 	return resp
 }
@@ -130,12 +131,12 @@ func listProductScores(t *testing.T, env *infra.TestEnv, productIDs []uuid.UUID)
 	t.Helper()
 
 	var resp serverhttp.ProductScoresResponse
-	doJSON(t, env, http.MethodPost, "/api/v1/products/scores", serverhttp.ProductScoresRequest{ProductIds: productIDs}, http.StatusOK, &resp)
+	doJSON(t, env, http.MethodPost, "/api/v1/products/scores", nil, serverhttp.ProductScoresRequest{ProductIds: productIDs}, http.StatusOK, &resp)
 
 	return resp
 }
 
-func doJSON(t *testing.T, env *infra.TestEnv, method, path string, reqBody any, wantStatus int, out any) {
+func doJSON(t *testing.T, env *infra.TestEnv, method, path string, headers map[string]string, reqBody any, wantStatus int, out any) {
 	t.Helper()
 
 	var body io.Reader
@@ -149,6 +150,9 @@ func doJSON(t *testing.T, env *infra.TestEnv, method, path string, reqBody any, 
 	require.NoError(t, err)
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 
 	resp, err := env.Client.Do(req)

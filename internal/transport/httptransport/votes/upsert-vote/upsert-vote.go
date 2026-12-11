@@ -40,7 +40,7 @@ func (h *Handler) UpsertVote(
 	}
 
 	vote, err := h.voteService.UpsertVote(ctx, dto.UpsertVoteInput{
-		SessionID: request.SessionId,
+		SessionID: request.Params.XSessionID,
 		ProductID: request.ProductId,
 		IsLike:    request.Body.IsLike,
 	})
