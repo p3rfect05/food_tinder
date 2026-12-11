@@ -2,6 +2,10 @@
 
 REST API backend for the Food Tinder voting challenge, written in Go with Echo v4, oapi-codegen (strict server mode), and PostgreSQL.
 
+## Live deployment
+
+A temporary instance is deployed on Render at `https://food-tinder.onrender.com` (configured via `render.yaml`). Because it runs on the free tier, the service spins down after 15 minutes of inactivity, so the first request after an idle period can take 15 to 50 seconds while the container wakes up.
+
 ## Current architecture
 
 ![Current architecture](docs/current_architecture.png)
