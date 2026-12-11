@@ -10,15 +10,15 @@ import (
 )
 
 const (
-	HTTPServerErrorCode        = "serverError"
+	HTTPServerErrorCode        = "INTERNAL_ERROR"
 	HTTPServerErrorMessage     = "internal server error"
-	HTTPValidationErrorCode    = "validationError"
+	HTTPValidationErrorCode    = "VALIDATION_ERROR"
 	HTTPValidationErrorMessage = "invalid request data"
-	HTTPUnauthorizedCode       = "unauthorized"
+	HTTPUnauthorizedCode       = "UNAUTHORIZED"
 	HTTPUnauthorizedMessage    = "not authenticated"
-	HTTPNotFoundCode           = "not found"
+	HTTPNotFoundCode           = "NOT_FOUND"
 	HTTPNotFoundMessage        = "resource not found"
-	HTTPConflictCode           = "conflict"
+	HTTPConflictCode           = "CONFLICT"
 	HTTPConflictMessage        = "data conflict occurred"
 )
 

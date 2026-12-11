@@ -69,15 +69,25 @@ func HTTPErrorHandler(err error, c echo.Context) {
 	}
 
 	statusCode := http.StatusInternalServerError
-	message := http.StatusText(http.StatusInternalServerError)
+	message := shortcut.HTTPServerErrorMessage
 
 	if he, ok := errors.AsType[*echo.HTTPError](err); ok {
 		statusCode = he.Code
 		message = fmt.Sprint(he.Message)
 	}
 
+	code := shortcut.HTTPServerErrorCode
+	switch statusCode {
+	case http.StatusBadRequest:
+		code = shortcut.HTTPValidationErrorCode
+	case http.StatusUnauthorized:
+		code = shortcut.HTTPUnauthorizedCode
+	case http.StatusNotFound:
+		code = shortcut.HTTPNotFoundCode
+	}
+
 	resp := serverhttp.ErrorResponse{
-		Code:    shortcut.HTTPServerErrorCode,
+		Code:    code,
 		Message: message,
 	}
 	if c.Echo().Debug {
