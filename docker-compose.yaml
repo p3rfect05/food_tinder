@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-food_tinder}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-food_tinder}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  migrate:
+    build:
+      context: .
+      dockerfile: build/app/Dockerfile
+    command:
+      - "migrate"
+      - "-path"
+      - "/migrations"
+      - "-database"
+      - "postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-food_tinder}?sslmode=disable"
+      - "up"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: build/app/Dockerfile
+    environment:
+      FOOD_TINDER_POSTGRES_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-food_tinder}?sslmode=disable
+      FOOD_TINDER_HTTP_SERVER_LISTEN_PORT: ${FOOD_TINDER_HTTP_SERVER_LISTEN_PORT:-8080}
+      FOOD_TINDER_DEBUG: ${FOOD_TINDER_DEBUG:-false}
+    ports:
+      - "${FOOD_TINDER_HTTP_SERVER_LISTEN_PORT:-8080}:${FOOD_TINDER_HTTP_SERVER_LISTEN_PORT:-8080}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  products-syncer:
+    build:
+      context: .
+      dockerfile: build/app/Dockerfile
+    command: ["/app/worker/products_syncer"]
+    environment:
+      FOOD_TINDER_POSTGRES_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-food_tinder}?sslmode=disable
+      FOOD_TINDER_FOODJI_MACHINE_URL: ${FOOD_TINDER_FOODJI_MACHINE_URL:-https://amperoid.tenants.foodji.io/machines/4bf115ee-303a-4089-a3ea-f6e7aae0ab94}
+      FOOD_TINDER_PRODUCTS_SYNCER_CYCLE_TIMEOUT: ${FOOD_TINDER_PRODUCTS_SYNCER_CYCLE_TIMEOUT:-5m}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:

@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: Food Tinder Backend API
+  version: 1.0.0
+
+paths:
+  /api/v1/sessions:
+    post:
+      operationId: createSession
+      summary: Generate a unique session id
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/sessions/{session_id}/votes:
+    get:
+      operationId: listSessionVotes
+      summary: Retrieve existing votes for products for a given session id
+      parameters:
+        - $ref: '#/components/parameters/SessionID'
+      responses:
+        '200':
+          description: Existing votes for the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionVotesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/sessions/{session_id}/votes/{product_id}:
+    put:
+      operationId: upsertVote
+      summary: Store or update a product vote for a given session id
+      parameters:
+        - $ref: '#/components/parameters/SessionID'
+        - $ref: '#/components/parameters/ProductID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertVoteRequest'
+      responses:
+        '200':
+          description: Vote stored or updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/products/scores:
+    post:
+      operationId: listProductScores
+      summary: Retrieve aggregated average scores for products across all session ids
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductScoresRequest'
+      responses:
+        '200':
+          description: Aggregated product scores
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductScoresResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    SessionID:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProductID:
+      name: product_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    SessionResponse:
+      type: object
+      required:
+        - session_id
+        - created_at
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    UpsertVoteRequest:
+      type: object
+      required:
+        - is_like
+      properties:
+        is_like:
+          type: boolean
+
+    VoteResponse:
+      type: object
+      required:
+        - session_id
+        - product_id
+        - is_like
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        is_like:
+          type: boolean
+
+    SessionVoteItem:
+      type: object
+      required:
+        - product_id
+        - is_like
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        is_like:
+          type: boolean
+
+    SessionVotesResponse:
+      type: object
+      required:
+        - session_id
+        - votes
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        votes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionVoteItem'
+
+    ProductScoresRequest:
+      type: object
+      required:
+        - product_ids
+      properties:
+        product_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+
+    ProductScore:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - total_votes
+        - likes
+        - average_score
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        total_votes:
+          type: integer
+          format: int64
+        likes:
+          type: integer
+          format: int64
+        average_score:
+          type: number
+          format: double
+
+    ProductScoresResponse:
+      type: object
+      required:
+        - products
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductScore'
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        debugMessage:
+          type: string
